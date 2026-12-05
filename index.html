@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f4f6f5">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>每日记录</title>
+<style>
+:root{
+  --bg:#f4f6f5; --card:#ffffff; --ink:#16211c; --ink2:#5d6b64; --line:#e3e8e5;
+  --accent:#18795b; --accent-soft:#e6f3ee; --soft:#fbfcfb;
+  --t1:#3f9d76; --t2:#c08a24; --t3:#bd4f38;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%;}
+body{padding:0 0 calc(88px + env(safe-area-inset-bottom));}
+.wrap{max-width:560px;margin:0 auto;padding:0 14px;}
+
+header{padding:20px 2px 4px;}
+h1{margin:0;font-size:21px;font-weight:700;letter-spacing:.5px;}
+.today{margin-top:6px;font-size:14px;color:var(--ink2);}
+.today b{color:var(--accent);font-weight:600;}
+.sync{margin-top:4px;font-size:12.5px;color:#8b978f;}
+.sync.ok{color:var(--accent);}
+.sync.warn{color:#c08a24;}
+
+.daybar{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap;}
+.daybar input[type=date]{flex:1;min-width:130px;font-size:16px;font-family:inherit;color:var(--ink);
+  padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);
+  appearance:none;-webkit-appearance:none;outline:none;transition:border-color .15s,box-shadow .15s;}
+.daybar input[type=date]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(24,121,91,.12);background:#fff;}
+.chip{font-family:inherit;font-size:14px;font-weight:600;color:var(--accent);background:var(--accent-soft);
+  border:1px solid transparent;border-radius:999px;padding:9px 14px;}
+.chip:active{opacity:.85;}
+.chip:disabled{color:#a7b2ac;background:#f2f4f3;}
+.daytag{font-size:13px;color:var(--ink2);margin-top:6px;}
+.daytag b{color:var(--accent);}
+
+.card{background:var(--card);border-radius:16px;padding:14px 14px 16px;margin:12px 0;
+  box-shadow:0 1px 2px rgba(0,0,0,.04),0 10px 24px -18px rgba(0,0,0,.18);}
+.ctitle{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;margin-bottom:2px;}
+.num{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;
+  background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:700;flex:0 0 auto;}
+.hint{font-size:12.5px;color:var(--ink2);margin:4px 0 0;line-height:1.45;}
+
+label{display:block;font-size:13.5px;font-weight:600;color:var(--ink2);margin:14px 0 6px;letter-spacing:.2px;}
+input[type=text],input[type=time],input[type=number],textarea,select{
+  width:100%;font-size:16px;font-family:inherit;color:var(--ink);
+  padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);
+  appearance:none;-webkit-appearance:none;outline:none;transition:border-color .15s,box-shadow .15s;}
+textarea{resize:vertical;min-height:70px;line-height:1.5;}
+input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(24,121,91,.12);background:#fff;}
+::placeholder{color:#a7b2ac;}
+
+.row{display:flex;gap:8px;}
+.row>*{flex:1;min-width:0;}
+
+.seg{display:flex;gap:7px;}
+.seg button{flex:1;min-width:0;padding:12px 2px;font-size:14.5px;font-family:inherit;color:var(--ink2);
+  background:var(--soft);border:1px solid var(--line);border-radius:12px;transition:all .15s;}
+.seg button:active{transform:scale(.98);}
+.seg button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700;}
+
+.grid9{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.grid9 button{padding:14px 0;font-size:19px;font-weight:700;font-family:inherit;color:var(--ink2);
+  background:var(--soft);border:1px solid var(--line);border-radius:12px;transition:all .12s;}
+.grid9 button:active{transform:scale(.97);}
+.grid9 button.on[data-t="1"]{background:#e8f5ef;border-color:var(--t1);color:var(--t1);}
+.grid9 button.on[data-t="2"]{background:#fbf2dd;border-color:var(--t2);color:var(--t2);}
+.grid9 button.on[data-t="3"]{background:#fbe9e4;border-color:var(--t3);color:var(--t3);}
+.scale{display:flex;justify-content:space-between;font-size:11.5px;color:#9aa6a0;margin-top:6px;padding:0 2px;}
+
+.btn{width:100%;padding:13px;font-size:16px;font-weight:700;font-family:inherit;color:#fff;
+  background:var(--accent);border:none;border-radius:13px;margin-top:16px;}
+.btn:active{opacity:.86;}
+.btn.ghost{background:#fff;color:var(--accent);border:1px solid var(--accent);}
+
+.log{margin-top:14px;border-top:1px dashed var(--line);padding-top:10px;}
+.log h4{margin:0 0 4px;font-size:12.5px;color:var(--ink2);font-weight:600;letter-spacing:.3px;}
+.item{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:14.5px;}
+.item:last-child{border-bottom:none;}
+.item .t{flex:0 0 auto;color:var(--accent);font-variant-numeric:tabular-nums;font-size:13.5px;font-weight:600;}
+.item .d{flex:1;min-width:0;overflow-wrap:anywhere;}
+.item .lv{flex:0 0 auto;font-size:12.5px;padding:2px 8px;border-radius:999px;background:#f2f4f3;color:var(--ink2);}
+.item .del{flex:0 0 auto;width:30px;height:30px;border:none;background:transparent;color:#b8c2bd;font-size:19px;line-height:1;}
+.empty{font-size:13px;color:#a7b2ac;padding:6px 0;}
+
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:9px;
+  padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+  background:rgba(255,255,255,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-top:1px solid var(--line);}
+.bar .save{flex:1;}
+.bar button{font-family:inherit;font-size:16px;font-weight:700;border-radius:13px;padding:14px 0;border:none;}
+.bar .save{background:var(--accent);color:#fff;}
+.bar .exp{flex:0 0 88px;background:#fff;color:var(--accent);border:1px solid var(--accent);font-size:15px;}
+.bar button:active{opacity:.86;}
+
+.toast{position:fixed;left:50%;bottom:100px;transform:translate(-50%,10px);z-index:50;
+  background:rgba(22,33,28,.92);color:#fff;font-size:14px;padding:10px 18px;border-radius:999px;
+  opacity:0;pointer-events:none;transition:opacity .22s,transform .22s;}
+.toast.show{opacity:1;transform:translate(-50%,0);}
+
+footer{max-width:560px;margin:18px auto 8px;padding:0 16px 8px;font-size:12px;color:#9aa6a0;line-height:1.6;}
+footer b{color:var(--ink2);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>每日记录</h1>
+    <div class="today">今天 <b id="todayTxt">—</b>　·　现在 <b id="nowTxt">—</b></div>
+    <div class="sync" id="syncTxt">自动存档准备中…</div>
+    <div class="daybar">
+      <input type="date" id="daySel" aria-label="记录日期">
+      <button class="chip" id="dayToday" type="button">今天</button>
+      <button class="chip" id="dayPrev" type="button">前一天</button>
+    </div>
+    <div class="daytag" id="dayTag"></div>
+  </header>
+
+  <!-- 表 1 症状 -->
+  <section class="card">
+    <div class="ctitle"><span class="num">1</span>症状日记</div>
+    <p class="hint">发作时随手记一条，可以一天记多条。记在上方选的日期上；补记过去日期时，时间手动改。</p>
+
+    <label>时间</label>
+    <div class="row">
+      <input type="time" id="sTime">
+    </div>
+
+    <label>动作描述</label>
+    <textarea id="sAct" placeholder="例：打字 20 分钟后 / 向前递东西 / 拧毛巾 / 拿袋子时"></textarea>
+
+    <label>麻刺等级（1–9）</label>
+    <div class="grid9" id="sLv"></div>
+    <div class="scale"><span>1 几乎没有</span><span>5 明显</span><span>9 最严重</span></div>
+
+    <button class="btn" id="sAdd">记这一条</button>
+
+    <div class="log">
+      <h4>当天已记 <span id="sCount">0</span> 条</h4>
+      <div id="sList"><div class="empty">还没有记录</div></div>
+    </div>
+  </section>
+
+  <!-- 表 2 饮食 -->
+  <section class="card">
+    <div class="ctitle"><span class="num">2</span>饮食记录</div>
+    <p class="hint">菜名写具体，多个用「、」分开：白菜炖豆腐、米饭、清炒油菜。</p>
+
+    <label>早餐</label>
+    <input type="text" id="dB" placeholder="例：鸡蛋两个、豆浆、包子">
+
+    <label>午餐</label>
+    <input type="text" id="dL" placeholder="例：青椒炒肉、米饭">
+
+    <label>午餐来源</label>
+    <div class="seg" id="dLS">
+      <button data-v="自己做">自己做</button>
+      <button data-v="外卖">外卖</button>
+      <button data-v="外出">外出</button>
+    </div>
+
+    <label>晚餐</label>
+    <input type="text" id="dD" placeholder="例：番茄鸡蛋面">
+
+    <label>晚餐来源</label>
+    <div class="seg" id="dDS">
+      <button data-v="自己做">自己做</button>
+      <button data-v="外卖">外卖</button>
+      <button data-v="外出">外出</button>
+    </div>
+
+    <label>饮料</label>
+    <input type="text" id="dDr" placeholder="含糖饮料 / 酒 / 无糖茶 / 白水，写具体的">
+  </section>
+
+  <!-- 表 3 运动 -->
+  <section class="card">
+    <div class="ctitle"><span class="num">3</span>运动记录</div>
+    <p class="hint">按所选日期的星期预选一档，可自己改成 A / B / C。做了一半也算完成，备注里写清做了几个动作。</p>
+
+    <label>今日计划（可改）</label>
+    <div class="seg" id="ePlan">
+      <button data-v="A">A 满量</button>
+      <button data-v="B">B 维持</button>
+      <button data-v="C">C 技术</button>
+    </div>
+
+    <label>是否完成</label>
+    <div class="seg" id="eDone">
+      <button data-v="完成">完成</button>
+      <button data-v="部分">做了部分</button>
+      <button data-v="未做">没做</button>
+    </div>
+
+    <label>实际时长（分钟）</label>
+    <input type="number" id="eMin" inputmode="numeric" min="0" max="180" placeholder="例如 45">
+
+    <label>费力程度</label>
+    <div class="seg" id="eRpe" style="flex-direction:column">
+      <button data-v="轻松">轻松，还能再做约 8 次</button>
+      <button data-v="中等偏轻">中等偏轻，还能再做约 5 次</button>
+      <button data-v="很吃力">很吃力，还能再做约 2 次</button>
+    </div>
+
+    <label>其他活动</label>
+    <input type="text" id="eOther" placeholder="散步、买菜、打扫、爬楼，粗略记就行">
+
+    <label>备注</label>
+    <input type="text" id="eNote" placeholder="哪天没做、为什么，或身体哪里不舒服">
+  </section>
+</div>
+
+<div class="bar">
+  <button class="exp" id="btnExport">导出</button>
+  <button class="save" id="btnSave">保存</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<footer>
+  <b>存档</b>：每条记录都会自动存到这台电脑上的服务，不需要手动操作。断网时先存在本机，联网后自动补传。<br>
+  <b>本机缓存</b>：换手机或清缓存不影响已存到服务端的记录，新手机打开这个链接会自动拉回全部数据。
+  <div style="text-align:center;margin-top:12px"><a href="#" id="lnkImport" style="color:#18795b;font-size:13px">导入旧版记录</a></div>
+</footer>
+
+<script>
+(function(){
+  var KEY='daily-log-v1';
+  var store={sym:[],diet:{},exer:{}};
+  try{var raw=localStorage.getItem(KEY); if(raw){var o=JSON.parse(raw);
+    store.sym=o.sym||[]; store.diet=o.diet||{}; store.exer=o.exer||{};}}catch(e){}
+
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(store));}catch(e){}}
+  function $(id){return document.getElementById(id);}
+  function pad(n){return n<10?'0'+n:''+n;}
+  function dstr(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+  function hstr(d){return pad(d.getHours())+':'+pad(d.getMinutes());}
+  var WD=['周日','周一','周二','周三','周四','周五','周六'];
+  function wd(d){return WD[d.getDay()];}
+  function human(d){return (d.getMonth()+1)+'月'+d.getDate()+'日 '+wd(d);}
+
+  var today=new Date();
+  var TODAY=dstr(today);
+  var DAY=TODAY;                       // 当前正在记录的日期（可改，用于补记）
+  $('todayTxt').textContent=human(today);
+
+  var daySelEl=$('daySel'), dayTagEl=$('dayTag');
+  daySelEl.max=TODAY;
+  daySelEl.value=TODAY;
+  function refreshDayTag(){
+    if(DAY===TODAY){ dayTagEl.innerHTML='记录日期：<b>今天</b>'; }
+    else{ dayTagEl.innerHTML='记录日期：<b>'+human(new Date(DAY+'T12:00:00'))+'</b> · 补记'; }
+  }
+  refreshDayTag();
+
+  // 时间自动带出，每 15 秒刷新（用户手动改过、或补记过去日期时停）
+  var autoTime=true;
+  function tick(){
+    var n=new Date();
+    $('nowTxt').textContent=hstr(n);
+    if(autoTime && DAY===TODAY) $('sTime').value=hstr(n);
+  }
+  tick(); setInterval(tick,15000);
+  $('sTime').addEventListener('input',function(){autoTime=false;});
+
+  // 麻刺等级 1–9
+  var lvWrap=$('sLv'), lvSel=null;
+  for(var i=1;i<=9;i++){
+    (function(v){
+      var b=document.createElement('button');
+      b.textContent=v;
+      b.dataset.t = v<=3?1:(v<=6?2:3);
+      b.addEventListener('click',function(){
+        lvSel=v;
+        [].forEach.call(lvWrap.children,function(c){c.classList.remove('on');});
+        b.classList.add('on');
+      });
+      lvWrap.appendChild(b);
+    })(i);
+  }
+
+  // 分段按钮
+  function seg(id,cb){
+    var box=$(id), cur=null;
+    [].forEach.call(box.children,function(b){
+      b.addEventListener('click',function(){
+        cur=b.dataset.v;
+        [].forEach.call(box.children,function(c){c.classList.remove('on');});
+        b.classList.add('on');
+        if(cb) cb(cur);
+      });
+    });
+    return {get:function(){return cur;},set:function(v){
+      cur=v||null;
+      [].forEach.call(box.children,function(c){c.classList.toggle('on', c.dataset.v===v);});
+    }};
+  }
+  var segL=seg('dLS'), segD=seg('dDS'), segDone=seg('eDone'), segRpe=seg('eRpe');
+  var segPlan=seg('ePlan',function(){ dirty=true; });
+
+  // 今日计划：按星期预选，用户可改；值统一存 A / B / C
+  var DEF=['C','A','B','A','C','A','B'];
+  function defaultPlan(){ return DEF[new Date(DAY+'T12:00:00').getDay()]; }
+  function normPlan(v){
+    if(v==='A'||v==='B'||v==='C') return v;
+    if(!v) return null;
+    if(/A\s*满量/.test(v)) return 'A';
+    if(/B\s*维持/.test(v)) return 'B';
+    if(/C\s*技术/.test(v)) return 'C';
+    return null;   // 旧数据无法识别时不预选，由用户点选
+  }
+  segPlan.set(defaultPlan());
+
+  // 渲染今日症状
+  function renderSym(){
+    var list=store.sym.filter(function(s){return s.date===DAY;}).sort(function(a,b){return a.time<b.time?-1:1;});
+    $('sCount').textContent=list.length;
+    var box=$('sList');
+    if(!list.length){box.innerHTML='<div class="empty">还没有记录</div>';return;}
+    box.innerHTML='';
+    list.forEach(function(s){
+      var d=document.createElement('div'); d.className='item';
+      var t=document.createElement('span'); t.className='t'; t.textContent=s.time;
+      var dd=document.createElement('span'); dd.className='d'; dd.textContent=s.act||'—';
+      var lv=document.createElement('span'); lv.className='lv'; lv.textContent='麻 '+s.level;
+      var x=document.createElement('button'); x.className='del'; x.textContent='×';
+      x.addEventListener('click',function(){
+        store.sym=store.sym.filter(function(o){return o.id!==s.id;});
+        addDel(s.id);
+        save(); renderSym(); toast('已删除');
+        push();
+      });
+      d.appendChild(t); d.appendChild(dd); d.appendChild(lv); d.appendChild(x);
+      box.appendChild(d);
+    });
+  }
+  renderSym();
+
+  // 记一条症状
+  $('sAdd').addEventListener('click',function(){
+    var act=$('sAct').value.trim();
+    if(!act){toast('先写一句动作描述');$('sAct').focus();return;}
+    if(!lvSel){toast('选一个麻刺等级 1–9');return;}
+    var t=$('sTime').value||hstr(new Date());
+    var sid='s'+Date.now();
+    store.sym.push({id:sid,date:DAY,time:t,act:act,level:lvSel});
+    save();
+    push();
+    $('sAct').value=''; lvSel=null;
+    [].forEach.call(lvWrap.children,function(c){c.classList.remove('on');});
+    autoTime=true; tick();
+    renderSym(); toast('已记一条');
+  });
+
+  // 载入今日饮食/运动
+  function loadDay(){
+    var d=store.diet[DAY]||{};
+    $('dB').value=d.b||''; $('dL').value=d.l||''; $('dD').value=d.d||''; $('dDr').value=d.dr||'';
+    segL.set(d.ls); segD.set(d.ds);
+    var e=store.exer[DAY]||{};
+    segDone.set(e.done); segRpe.set(e.rpe);
+    segPlan.set(normPlan(e.plan)||defaultPlan());
+    $('eMin').value=(e.min===0||e.min)?e.min:'';
+    $('eOther').value=e.other||''; $('eNote').value=e.note||'';
+  }
+  loadDay();
+
+  $('btnSave').addEventListener('click',function(){
+    store.diet[DAY]={b:$('dB').value.trim(),l:$('dL').value.trim(),ls:segL.get(),
+                       d:$('dD').value.trim(),ds:segD.get(),dr:$('dDr').value.trim()};
+    var m=$('eMin').value;
+    store.exer[DAY]={plan:segPlan.get(),done:segDone.get(),min:m===''?null:Number(m),
+                       rpe:segRpe.get(),other:$('eOther').value.trim(),note:$('eNote').value.trim()};
+    save();
+    push();
+    dirty=false;
+    toast('已保存 '+hstr(new Date()));
+  });
+
+  // 导出 markdown
+  function buildMd(){
+    var dates={};
+    Object.keys(store.diet).forEach(function(k){dates[k]=1;});
+    Object.keys(store.exer).forEach(function(k){dates[k]=1;});
+    store.sym.forEach(function(s){dates[s.date]=1;});
+    var keys=Object.keys(dates).sort().reverse();
+    if(!keys.length) return '';
+    var out=[];
+    keys.forEach(function(k){
+      var dt=new Date(k+'T12:00:00');
+      out.push('## '+k+' '+wd(dt));
+      store.sym.filter(function(s){return s.date===k;})
+        .sort(function(a,b){return a.time<b.time?-1:1;})
+        .forEach(function(s){
+          out.push('- 症状｜'+s.time+'｜动作：'+s.act+'｜麻刺：'+s.level);
+        });
+      var d=store.diet[k];
+      if(d&&(d.b||d.l||d.d||d.dr)){
+        out.push('- 饮食｜早：'+(d.b||'—')+'｜午：'+(d.l||'—')+(d.ls?'（'+d.ls+'）':'')+
+                 '｜晚：'+(d.d||'—')+(d.ds?'（'+d.ds+'）':'')+'｜饮料：'+(d.dr||'—'));
+      }
+      var e=store.exer[k];
+      if(e&&(e.done||e.min!=null||e.other||e.note)){
+        out.push('- 运动｜计划：'+(e.plan||'—')+'｜完成：'+(e.done||'—')+
+                 '｜时长：'+(e.min!=null?e.min+' 分钟':'—')+'｜费力：'+(e.rpe||'—')+
+                 '｜其他：'+(e.other||'—')+'｜备注：'+(e.note||'—'));
+      }
+      out.push('');
+    });
+    return out.join('\n');
+  }
+
+  $('btnExport').addEventListener('click',function(){
+    var md=buildMd();
+    if(!md){toast('还没有可导出的记录');return;}
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(md).then(function(){toast('已复制，直接发给我');},
+        function(){fallback(md);});
+    }else{fallback(md);}
+  });
+  function fallback(md){
+    var ta=document.createElement('textarea');
+    ta.value=md; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    try{document.execCommand('copy');toast('已复制，直接发给我');}
+    catch(e){toast('复制失败，请长按选中');}
+    document.body.removeChild(ta);
+  }
+
+  var tmr;
+  function toast(msg){
+    var t=$('toast'); t.textContent=msg; t.classList.add('show');
+    clearTimeout(tmr); tmr=setTimeout(function(){t.classList.remove('show');},1600);
+  }
+  var dirty=false;
+  ['sAct','dB','dL','dD','dDr','eMin','eOther','eNote'].forEach(function(id){
+    var el=$(id); if(el) el.addEventListener('input',function(){ dirty=true; });
+  });
+
+  /* ================= 记录日期：默认今天，可改（补记） ================= */
+  function setDay(d){
+    if(!d) return;
+    if(d>TODAY) d=TODAY;
+    DAY=d; daySelEl.value=DAY; refreshDayTag();
+    autoTime=(DAY===TODAY);
+    if(autoTime){ tick(); } else { $('sTime').value='12:00'; }
+    renderSym(); loadDay();
+  }
+  function switchDay(d){
+    if(d===DAY) return;
+    if(dirty && !confirm('当前日期的内容还没保存，切换后会丢失。继续？')){ daySelEl.value=DAY; return; }
+    dirty=false;
+    setDay(d);
+  }
+  daySelEl.addEventListener('change',function(){ switchDay(daySelEl.value); });
+  $('dayToday').addEventListener('click',function(){ switchDay(TODAY); });
+  $('dayPrev').addEventListener('click',function(){
+    var d=new Date(DAY+'T12:00:00'); d.setDate(d.getDate()-1);
+    switchDay(dstr(d));
+  });
+
+  /* ============ 存档：GitHub 私有仓库（电脑关机也能读能写） ============ */
+  var GH={owner:'chenlon55', repo:'daily-log-data', path:'data/daily-log.json', branch:'main'};
+  var API_ROOT='https://api.github.com';
+  var TOKEN_KEY='daily-log-token';
+  function token(){
+    var t='';
+    try{ t=localStorage.getItem(TOKEN_KEY)||''; }catch(e){}
+    var m=location.search.match(/[?&]t=([^&]+)/);
+    if(m){ t=decodeURIComponent(m[1]); try{localStorage.setItem(TOKEN_KEY,t);}catch(e){} }
+    return t;
+  }
+  function ghHdr(){ return {'Authorization':'Bearer '+token(),'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}; }
+  function fileUrl(){ return API_ROOT+'/repos/'+GH.owner+'/'+GH.repo+'/contents/'+GH.path; }
+  function b64e(s){ return btoa(unescape(encodeURIComponent(s))); }
+  function b64d(s){ return decodeURIComponent(escape(atob(String(s).replace(/\s+/g,'')))); }
+  var sha=null;
+  function syncState(txt,cls){ var el=$('syncTxt'); if(!el) return; el.textContent=txt; el.className='sync'+(cls?' '+cls:''); }
+
+  var DEL='daily-log-del';
+  function readDel(){ try{ return JSON.parse(localStorage.getItem(DEL)||'[]'); }catch(e){ return []; } }
+  function addDel(id){ var a=readDel(); if(a.indexOf(id)<0){ a.push(id); } try{ localStorage.setItem(DEL,JSON.stringify(a)); }catch(e){} }
+  function clearDel(){ try{ localStorage.removeItem(DEL); }catch(e){} }
+
+  // 服务端与本机合并：症状按 id 并集（本机优先），饮食/运动按天覆盖（本机优先），删除的 id 不回魂
+  function mergeInto(s){
+    var dels=readDel(), byId={}, k;
+    (s.sym||[]).forEach(function(x){ byId[x.id]=x; });
+    store.sym.forEach(function(x){ byId[x.id]=x; });
+    store.sym=Object.keys(byId).map(function(id){ return byId[id]; })
+      .filter(function(x){ return dels.indexOf(x.id)<0; });
+    var diet={};
+    for(k in (s.diet||{})) diet[k]=s.diet[k];
+    for(k in (store.diet||{})) diet[k]=store.diet[k];
+    var exer={};
+    for(k in (s.exer||{})) exer[k]=s.exer[k];
+    for(k in (store.exer||{})) exer[k]=store.exer[k];
+    store.diet=diet; store.exer=exer;
+    save();
+  }
+
+  var pulling=false;
+  function pull(){
+    if(location.protocol==='file:'){ syncState('本地文件模式 · 只存这台设备','warn'); return; }
+    if(!token()){ askToken(''); return; }
+    if(pulling) return; pulling=true;
+    syncState('正在读取云端…');
+    fetch(fileUrl()+'?ref='+GH.branch,{headers:ghHdr(),cache:'no-store'}).then(function(r){
+      if(r.status===401||r.status===403){ try{localStorage.removeItem(TOKEN_KEY);}catch(e){} sha=null; throw 'auth'; }
+      if(r.status===404){ sha=null; return {sym:[],diet:{},exer:{}}; }
+      if(!r.ok) throw 0;
+      return r.json().then(function(j){
+        sha=j.sha;
+        var t=b64d(j.content||'');
+        return t?JSON.parse(t):{sym:[],diet:{},exer:{}};
+      });
+    }).then(function(s){
+      pulling=false;
+      mergeInto(s);
+      renderSym(); if(!dirty) loadDay();
+      syncState('云端已连接 · 症状 '+(store.sym.length)+' 条','ok');
+      push();
+    }).catch(function(e){
+      pulling=false;
+      if(e==='auth'){ askToken('令牌无效或已过期，请重新粘贴'); return; }
+      if(e) syncState('暂时读不到云端 · 先用本机缓存','warn');
+    });
+  }
+
+  var pushing=false, pushAgain=false;
+  function putFile(s){
+    var payload={message:'记录更新 '+hstr(new Date()), content:b64e(JSON.stringify(store,null,1)), branch:GH.branch};
+    if(s) payload.sha=s;
+    return fetch(fileUrl(),{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},ghHdr()),body:JSON.stringify(payload)});
+  }
+  function push(){
+    if(location.protocol==='file:') return;
+    if(!token()) return;
+    if(pushing){ pushAgain=true; return; }
+    pushing=true;
+    putFile(sha).then(function(r){
+      if(r.status===409||r.status===422){
+        // 云端已被电脑端改过：取最新 sha 再写一次
+        return fetch(fileUrl()+'?ref='+GH.branch,{headers:ghHdr(),cache:'no-store'}).then(function(x){
+          return x.ok?x.json():null;
+        }).then(function(j){
+          if(!j||!j.sha) throw 0;
+          sha=j.sha;
+          return putFile(sha).then(function(r2){ if(!r2.ok) throw 0; return r2.json(); });
+        });
+      }
+      if(r.status===401||r.status===403){ try{localStorage.removeItem(TOKEN_KEY);}catch(e){} sha=null; throw 'auth'; }
+      if(!r.ok) throw 0;
+      return r.json();
+    }).then(function(j){
+      if(j&&j.content&&j.content.sha) sha=j.content.sha;
+      clearDel();
+      syncState('已存档 '+hstr(new Date()),'ok');
+    }).catch(function(e){
+      if(e==='auth'){ askToken('令牌无效或已过期，请重新粘贴'); }
+      else if(e) syncState('保存失败 · 已先存本机，联网后自动重试','warn');
+    }).then(function(){ pushing=false; if(pushAgain){ pushAgain=false; push(); } });
+  }
+
+  function askToken(msg){
+    if($('tokGate')) return;
+    var d=document.createElement('div'); d.id='tokGate';
+    d.style.cssText='position:fixed;inset:0;background:rgba(244,246,245,.97);z-index:100;display:flex;align-items:center;justify-content:center;padding:24px';
+    d.innerHTML='<div style="max-width:340px;width:100%">'
+      +'<div style="font-weight:700;font-size:18px">粘贴 GitHub 令牌</div>'
+      +'<div style="font-size:13px;color:#5d6b64;margin:6px 0 12px">只在这台手机上保存一次。之后记录直接写进你的私有仓库，电脑关机也不影响。</div>'
+      +'<input id="tokIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ghp_ 或 github_pat_ 开头" style="width:100%;padding:13px;border:1px solid #e3e8e5;border-radius:12px;font-size:16px">'
+      +'<button id="tokGo" style="width:100%;margin-top:10px;padding:14px;border:none;border-radius:13px;background:#18795b;color:#fff;font-weight:700;font-size:16px">连接</button>'
+      +'<div id="tokErr" style="color:#bd4f38;font-size:13px;margin-top:8px">'+(msg||'')+'</div></div>';
+    document.body.appendChild(d);
+    var inp=$('tokIn'); inp.focus();
+    $('tokGo').onclick=function(){
+      var v=inp.value.trim(); if(!v){ $('tokErr').textContent='令牌不能为空'; return; }
+      try{ localStorage.setItem(TOKEN_KEY,v); }catch(e){}
+      d.remove(); pull();
+    };
+    inp.addEventListener('keydown',function(ev){ if(ev.key==='Enter') $('tokGo').click(); });
+  }
+
+  /* ---------- 导入旧版导出的 markdown ---------- */
+  function clean(v){ return (v==='—'||v==='-')?'':(v||''); }
+  function importText(txt){
+    var cur=null, days={};
+    String(txt).split(/\r?\n/).forEach(function(line){
+      line=line.trim();
+      var m=line.match(/^##\s+(\d{4}-\d{2}-\d{2})/);
+      if(m){ cur=m[1]; days[cur]=1; return; }
+      if(!cur) return;
+      var parts=line.replace(/^-\s*/,'').split('｜');
+      var kind=parts[0];
+      if(kind==='症状'){
+        var act='',lv=1;
+        parts.slice(2).forEach(function(s){
+          if(s.indexOf('动作：')===0) act=s.slice(3);
+          else if(s.indexOf('麻刺：')===0) lv=parseInt(s.slice(3),10)||1;
+        });
+        var tm=parts[1]||'12:00';
+        store.sym.push({id:'imp-'+cur+'-'+tm+'-'+Math.random().toString(36).slice(2,7),date:cur,time:tm,act:act,level:lv});
+      } else if(kind==='饮食'){
+        var o={b:'',l:'',ls:null,d:'',ds:null,dr:''};
+        parts.slice(1).forEach(function(s){
+          if(s.indexOf('早：')===0) o.b=clean(s.slice(2));
+          else if(s.indexOf('午：')===0){ var v=s.slice(2), mm=v.match(/^(.*)（(自己做|外卖|外出)）$/); if(mm){o.l=clean(mm[1]);o.ls=mm[2];} else o.l=clean(v); }
+          else if(s.indexOf('晚：')===0){ var w=s.slice(2), m2=w.match(/^(.*)（(自己做|外卖|外出)）$/); if(m2){o.d=clean(m2[1]);o.ds=m2[2];} else o.d=clean(w); }
+          else if(s.indexOf('饮料：')===0) o.dr=clean(s.slice(3));
+        });
+        store.diet[cur]=o;
+      } else if(kind==='运动'){
+        var e={plan:null,done:null,min:null,rpe:null,other:'',note:''};
+        parts.slice(1).forEach(function(s){
+          if(s.indexOf('计划：')===0) e.plan=normPlan(clean(s.slice(3)));
+          else if(s.indexOf('完成：')===0) e.done=clean(s.slice(3))||null;
+          else if(s.indexOf('时长：')===0){ var mmv=clean(s.slice(3)).replace(/\s*分钟$/,''); e.min=mmv?Number(mmv):null; }
+          else if(s.indexOf('费力：')===0) e.rpe=clean(s.slice(3))||null;
+          else if(s.indexOf('其他：')===0) e.other=clean(s.slice(3));
+          else if(s.indexOf('备注：')===0) e.note=clean(s.slice(3));
+        });
+        store.exer[cur]=e;
+      }
+    });
+    return Object.keys(days).length;
+  }
+  function openImport(){
+    if($('impGate')) return;
+    var d=document.createElement('div'); d.id='impGate';
+    d.style.cssText='position:fixed;inset:0;background:rgba(244,246,245,.98);z-index:110;display:flex;flex-direction:column;padding:18px';
+    d.innerHTML='<div style="font-weight:700;font-size:17px;margin-bottom:6px">导入旧版记录</div>'
+      +'<div style="font-size:12.5px;color:#5d6b64;margin-bottom:8px">把旧页面「导出」出来的整段文本贴进来；同一天的饮食/运动以导入的为准，症状按条追加。</div>'
+      +'<textarea id="impTxt" style="flex:1;width:100%;min-height:200px;padding:12px;border:1px solid #e3e8e5;border-radius:12px;font-size:14px;font-family:inherit"></textarea>'
+      +'<div style="display:flex;gap:9px;margin-top:10px">'
+      +'<button id="impCancel" style="flex:0 0 90px;padding:13px;border:1px solid #18795b;background:#fff;color:#18795b;border-radius:13px;font-weight:700">取消</button>'
+      +'<button id="impGo" style="flex:1;padding:13px;border:none;background:#18795b;color:#fff;border-radius:13px;font-weight:700">导入</button>'
+      +'</div><div id="impMsg" style="font-size:13px;color:#5d6b64;margin-top:8px"></div>';
+    document.body.appendChild(d);
+    $('impCancel').onclick=function(){ d.remove(); };
+    $('impGo').onclick=function(){
+      var n=importText($('impTxt').value);
+      if(!n){ $('impMsg').textContent='没解析到记录，检查一下文本格式'; return; }
+      save(); renderSym(); loadDay(); push();
+      $('impMsg').textContent='已导入 '+n+' 天的记录';
+    };
+  }
+
+  window.addEventListener('online',function(){ pull(); });
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden){ pull(); } });
+  if($('lnkImport')) $('lnkImport').addEventListener('click',function(ev){ ev.preventDefault(); openImport(); });
+  if('serviceWorker' in navigator && location.protocol==='https:'){
+    window.addEventListener('load',function(){
+      navigator.serviceWorker.register('/sw.js').catch(function(){
+        syncState('离线缓存未启用（微信内置浏览器常见）· 需联网打开','warn');
+      });
+    });
+  }
+  pull();
+})();
+</script>
+</body>
+</html>
