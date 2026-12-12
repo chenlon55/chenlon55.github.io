@@ -98,6 +98,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 
 .bar button{font-family:inherit;font-size:16px;font-weight:700;border-radius:13px;padding:14px 0;border:none;}
 .bar .save{background:var(--accent);color:#fff;}
 .bar .exp{flex:0 0 88px;background:#fff;color:var(--accent);border:1px solid var(--accent);font-size:15px;}
+.bar .up{flex:0 0 92px;background:#f1f7f4;color:#12352a;border:1px solid #cfdcd6;font-size:14px;}
 .bar button:active{opacity:.86;}
 
 .toast{position:fixed;left:50%;bottom:100px;transform:translate(-50%,10px);z-index:50;
@@ -219,6 +220,7 @@ footer b{color:var(--ink2);}
 
 <div class="bar">
   <button class="exp" id="btnExport">导出</button>
+  <button class="up" id="btnUpload">立即上传</button>
   <button class="save" id="btnSave">保存</button>
 </div>
 <div class="toast" id="toast"></div>
@@ -381,6 +383,20 @@ footer b{color:var(--ink2);}
     push();
     dirty=false;
     toast('已保存 '+hstr(new Date()));
+  });
+
+  // 立即上传：不依赖读取是否成功，直接把本机数据推上去
+  $('btnUpload').addEventListener('click',function(){
+    if(location.protocol==='file:'){
+      syncState('本地文件模式 · 只能存本机，无法上传','warn');
+      toast('这个页面是本地文件打开的，无法上传');
+      return;
+    }
+    if(!token()){ askToken('上传需要令牌，粘贴一次就行'); return; }
+    syncState('正在上传…');
+    pushing=false; pushAgain=false;
+    push();
+    toast('正在上传…');
   });
 
   // 导出 markdown
