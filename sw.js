@@ -1,4 +1,4 @@
-const CACHE = 'daily-log-v2';
+const CACHE = 'daily-log-v4';
 const ASSETS = ['/', '/manifest.json', '/apple-touch-icon.png', '/icon-180.png', '/icon-512.png'];
 
 self.addEventListener('install', event => {

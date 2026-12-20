@@ -226,8 +226,8 @@ footer b{color:var(--ink2);}
 <div class="toast" id="toast"></div>
 
 <footer>
-  <b>存档</b>：每条记录都会自动存到这台电脑上的服务，不需要手动操作。断网时先存在本机，联网后自动补传。<br>
-  <b>本机缓存</b>：换手机或清缓存不影响已存到服务端的记录，新手机打开这个链接会自动拉回全部数据。
+  <b>存档</b>：每条记录会自动存到 Gitee 私有仓库，不需要手动操作。断网时先存在本机，联网后自动补传。<br>
+  <b>本机缓存</b>：换手机或清缓存不影响已存到 Gitee 的记录，新手机打开这个链接会自动拉回全部数据。
   <div style="text-align:center;margin-top:12px"><a href="#" id="lnkImport" style="color:#18795b;font-size:13px">导入旧版记录</a></div>
 </footer>
 
@@ -394,7 +394,7 @@ footer b{color:var(--ink2);}
     }
     if(!token()){ askToken('上传需要令牌，粘贴一次就行'); return; }
     syncState('正在上传…');
-    pushing=false; pushAgain=false;
+    pushing=false; pushAgain=false; retryN=0; uploadToast=true;
     push();
     toast('正在上传…');
   });
@@ -481,10 +481,10 @@ footer b{color:var(--ink2);}
     switchDay(dstr(d));
   });
 
-  /* ============ 存档：GitHub 私有仓库（电脑关机也能读能写） ============ */
-  var GH={owner:'chenlon55', repo:'daily-log-data', path:'data/daily-log.json', branch:'main'};
-  var API_ROOT='https://api.github.com';
-  var TOKEN_KEY='daily-log-token';
+  /* ============ 存档：Gitee 私有仓库（电脑关机也能读能写） ============ */
+  var GITEE={owner:'chenlon41', repo:'daily-log-data', path:'data/daily-log.json', branch:'master'};
+  var API_ROOT='https://gitee.com/api/v5';
+  var TOKEN_KEY='daily-log-gitee-token';
   function token(){
     var t='';
     try{ t=localStorage.getItem(TOKEN_KEY)||''; }catch(e){}
@@ -492,12 +492,33 @@ footer b{color:var(--ink2);}
     if(m){ t=decodeURIComponent(m[1]); try{localStorage.setItem(TOKEN_KEY,t);}catch(e){} }
     return t;
   }
-  function ghHdr(){ return {'Authorization':'Bearer '+token(),'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}; }
-  function fileUrl(){ return API_ROOT+'/repos/'+GH.owner+'/'+GH.repo+'/contents/'+GH.path; }
+  function giteeHdr(){ return {'Authorization':'token '+token(),'Accept':'application/json'}; }
+  function fileUrl(){ return API_ROOT+'/repos/'+GITEE.owner+'/'+GITEE.repo+'/contents/'+GITEE.path; }
   function b64e(s){ return btoa(unescape(encodeURIComponent(s))); }
   function b64d(s){ return decodeURIComponent(escape(atob(String(s).replace(/\s+/g,'')))); }
   var sha=null;
   function syncState(txt,cls){ var el=$('syncTxt'); if(!el) return; el.textContent=txt; el.className='sync'+(cls?' '+cls:''); }
+
+  // 所有云端请求带超时：网络卡住时最多等 TIMEOUT 毫秒就报错，不会一直停在「正在上传…」
+  var TIMEOUT=20000;
+  function giteeFetch(url,opt){
+    opt=opt||{};
+    var ctl=('AbortController' in window)?new AbortController():null;
+    if(!ctl) return fetch(url,opt);
+    var o=Object.assign({},opt,{signal:ctl.signal});
+    var p=fetch(url,o);
+    var timer=setTimeout(function(){ ctl.abort(); },TIMEOUT);
+    return p.then(function(r){ clearTimeout(timer); return r; },
+                  function(e){ clearTimeout(timer); throw e; });
+  }
+  // 把失败翻译成看得懂的原因，显示在状态行里
+  function why(e){
+    if(e&&e.name==='AbortError') return '超时，'+(TIMEOUT/1000)+' 秒内没有响应';
+    if(e&&e.msg) return e.msg;
+    if(e&&e.http) return 'Gitee 返回 HTTP '+e.http;
+    if(e instanceof SyntaxError) return 'Gitee 返回的内容读不懂';
+    return '网络错误，请求没发出去';
+  }
 
   var DEL='daily-log-del';
   function readDel(){ try{ return JSON.parse(localStorage.getItem(DEL)||'[]'); }catch(e){ return []; } }
@@ -526,12 +547,13 @@ footer b{color:var(--ink2);}
     if(location.protocol==='file:'){ syncState('本地文件模式 · 只存这台设备','warn'); return; }
     if(!token()){ askToken(''); return; }
     if(pulling) return; pulling=true;
-    syncState('正在读取云端…');
-    fetch(fileUrl()+'?ref='+GH.branch,{headers:ghHdr(),cache:'no-store'}).then(function(r){
+    syncState('正在读取 Gitee…');
+    giteeFetch(fileUrl()+'?ref='+GITEE.branch,{headers:giteeHdr(),cache:'no-store'}).then(function(r){
       if(r.status===401||r.status===403){ try{localStorage.removeItem(TOKEN_KEY);}catch(e){} sha=null; throw 'auth'; }
       if(r.status===404){ sha=null; return {sym:[],diet:{},exer:{}}; }
-      if(!r.ok) throw 0;
+      if(!r.ok) throw {http:r.status};
       return r.json().then(function(j){
+        if(Array.isArray(j) || !j.content){ sha=null; return {sym:[],diet:{},exer:{}}; }
         sha=j.sha;
         var t=b64d(j.content||'');
         return t?JSON.parse(t):{sym:[],diet:{},exer:{}};
@@ -540,47 +562,79 @@ footer b{color:var(--ink2);}
       pulling=false;
       mergeInto(s);
       renderSym(); if(!dirty) loadDay();
-      syncState('云端已连接 · 症状 '+(store.sym.length)+' 条','ok');
+      syncState('Gitee 已连接 · 症状 '+(store.sym.length)+' 条','ok');
       push();
     }).catch(function(e){
       pulling=false;
-      if(e==='auth'){ askToken('令牌无效或已过期，请重新粘贴'); return; }
-      if(e) syncState('暂时读不到云端 · 先用本机缓存','warn');
+      if(e==='auth'){ askToken('Gitee 令牌无效或已过期，请重新粘贴'); return; }
+      syncState('读不到 Gitee（'+why(e)+'）· 先用本机缓存','warn');
     });
   }
 
-  var pushing=false, pushAgain=false;
+  var pushing=false, pushAgain=false, retryN=0, retryTmr=null, uploadToast=false;
+  var RETRY_WAIT=[15000,30000,60000];   // 失败后自动重试的间隔（毫秒），最多 3 次
+  function formEncode(params){
+    var parts=[];
+    for(var k in params){
+      if(params[k]===undefined||params[k]===null) continue;
+      parts.push(encodeURIComponent(k)+'='+encodeURIComponent(String(params[k])));
+    }
+    return parts.join('&');
+  }
   function putFile(s){
-    var payload={message:'记录更新 '+hstr(new Date()), content:b64e(JSON.stringify(store,null,1)), branch:GH.branch};
+    var payload={
+      access_token:token(),
+      message:'记录更新 '+hstr(new Date()),
+      content:b64e(JSON.stringify(store,null,1)),
+      branch:GITEE.branch
+    };
     if(s) payload.sha=s;
-    return fetch(fileUrl(),{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},ghHdr()),body:JSON.stringify(payload)});
+    return giteeFetch(fileUrl(),{
+      method:s?'PUT':'POST',
+      headers:Object.assign({'Content-Type':'application/x-www-form-urlencoded'},giteeHdr()),
+      body:formEncode(payload)
+    });
   }
   function push(){
     if(location.protocol==='file:') return;
-    if(!token()) return;
+    if(!token()){ if(uploadToast){ uploadToast=false; askToken('上传需要令牌，粘贴一次就行'); } return; }
     if(pushing){ pushAgain=true; return; }
     pushing=true;
+    clearTimeout(retryTmr); retryTmr=null;
+    function refetchShaAndPut(){
+      return giteeFetch(fileUrl()+'?ref='+GITEE.branch,{headers:giteeHdr(),cache:'no-store'}).then(function(x){
+        return x.ok?x.json():null;
+      }).then(function(j){
+        if(!j||Array.isArray(j)||!j.sha) throw {msg:'Gitee 版本冲突，重试时取不到版本号'};
+        sha=j.sha;
+        return putFile(sha).then(function(r2){ if(!r2.ok) throw {http:r2.status}; return r2.json(); });
+      });
+    }
     putFile(sha).then(function(r){
-      if(r.status===409||r.status===422){
-        // 云端已被电脑端改过：取最新 sha 再写一次
-        return fetch(fileUrl()+'?ref='+GH.branch,{headers:ghHdr(),cache:'no-store'}).then(function(x){
-          return x.ok?x.json():null;
-        }).then(function(j){
-          if(!j||!j.sha) throw 0;
-          sha=j.sha;
-          return putFile(sha).then(function(r2){ if(!r2.ok) throw 0; return r2.json(); });
+      if(r.status===409||r.status===422) return refetchShaAndPut();
+      if(r.status===400){
+        return r.json().catch(function(){ return {}; }).then(function(err){
+          if(err&&/sha/i.test(err.message||'')) return refetchShaAndPut();
+          throw {http:400, msg:(err&&err.message)||'请求被拒绝'};
         });
       }
       if(r.status===401||r.status===403){ try{localStorage.removeItem(TOKEN_KEY);}catch(e){} sha=null; throw 'auth'; }
-      if(!r.ok) throw 0;
+      if(!r.ok) throw {http:r.status};
       return r.json();
     }).then(function(j){
       if(j&&j.content&&j.content.sha) sha=j.content.sha;
       clearDel();
-      syncState('已存档 '+hstr(new Date()),'ok');
+      retryN=0;
+      syncState('上传成功 · Gitee 已存档 '+hstr(new Date()),'ok');
+      if(uploadToast){ uploadToast=false; toast('上传成功，Gitee 已存档 '+hstr(new Date())); }
     }).catch(function(e){
-      if(e==='auth'){ askToken('令牌无效或已过期，请重新粘贴'); }
-      else if(e) syncState('保存失败 · 已先存本机，联网后自动重试','warn');
+      if(e==='auth'){ if(uploadToast) uploadToast=false; askToken('Gitee 令牌无效或已过期，请重新粘贴'); return; }
+      syncState('上传失败（'+why(e)+'）· 已先存本机，稍后自动重试','warn');
+      if(uploadToast){ uploadToast=false; toast('上传失败：'+why(e)); }
+      if(retryN<RETRY_WAIT.length){
+        var w=RETRY_WAIT[retryN++];
+        retryTmr=setTimeout(function(){ retryTmr=null; push(); },w);
+      }
     }).then(function(){ pushing=false; if(pushAgain){ pushAgain=false; push(); } });
   }
 
@@ -589,9 +643,10 @@ footer b{color:var(--ink2);}
     var d=document.createElement('div'); d.id='tokGate';
     d.style.cssText='position:fixed;inset:0;background:rgba(244,246,245,.97);z-index:100;display:flex;align-items:center;justify-content:center;padding:24px';
     d.innerHTML='<div style="max-width:340px;width:100%">'
-      +'<div style="font-weight:700;font-size:18px">粘贴 GitHub 令牌</div>'
-      +'<div style="font-size:13px;color:#5d6b64;margin:6px 0 12px">只在这台手机上保存一次。之后记录直接写进你的私有仓库，电脑关机也不影响。</div>'
-      +'<input id="tokIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ghp_ 或 github_pat_ 开头" style="width:100%;padding:13px;border:1px solid #e3e8e5;border-radius:12px;font-size:16px">'
+      +'<div style="font-weight:700;font-size:18px">粘贴 Gitee 私人令牌</div>'
+      +'<div style="font-size:13px;color:#5d6b64;margin:6px 0 12px">只在这台手机上保存一次。之后记录直接写进你的 Gitee 私有仓库，电脑关机也不影响。</div>'
+      +'<div style="font-size:12px;color:#5d6b64;margin:0 0 12px">Gitee 设置 → 私人令牌，勾选 projects 和 user_info。</div>'
+      +'<input id="tokIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Gitee 私人令牌" style="width:100%;padding:13px;border:1px solid #e3e8e5;border-radius:12px;font-size:16px">'
       +'<button id="tokGo" style="width:100%;margin-top:10px;padding:14px;border:none;border-radius:13px;background:#18795b;color:#fff;font-weight:700;font-size:16px">连接</button>'
       +'<div id="tokErr" style="color:#bd4f38;font-size:13px;margin-top:8px">'+(msg||'')+'</div></div>';
     document.body.appendChild(d);
