@@ -90,6 +90,15 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 
 .item .del{flex:0 0 auto;width:30px;height:30px;border:none;background:transparent;color:#b8c2bd;font-size:19px;line-height:1;}
 .empty{font-size:13px;color:#a7b2ac;padding:6px 0;}
 
+/* 记事本（第 1 节）：从待办手机页的样式缩小 */
+.note-add{display:flex;gap:8px;align-items:stretch;margin-top:10px;}
+.note-add input[type=text]{flex:1;min-width:0;width:auto;padding:10px 12px;}
+.note-add .btn{flex:0 0 76px;width:76px;margin-top:0;padding:9px 0;font-size:14.5px;border-radius:11px;}
+.note-log{margin-top:10px;}
+.item .chk{flex:0 0 auto;width:21px;height:21px;accent-color:var(--accent);}
+.item.done .d{color:#a7b2ac;text-decoration:line-through;}
+.note-clear{display:block;width:100%;padding:9px;font-size:14px;margin-top:8px;border-radius:11px;}
+
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:9px;
   padding:10px 14px calc(10px + env(safe-area-inset-bottom));
   background:rgba(255,255,255,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
@@ -124,29 +133,22 @@ footer b{color:var(--ink2);}
     <div class="daytag" id="dayTag"></div>
   </header>
 
-  <!-- 表 1 症状 -->
+  <!-- 表 1 记事本 -->
   <section class="card">
-    <div class="ctitle"><span class="num">1</span>症状日记</div>
-    <p class="hint">发作时随手记一条，可以一天记多条。记在上方选的日期上；补记过去日期时，时间手动改。</p>
+    <div class="ctitle"><span class="num">1</span>记事本</div>
+    <p class="hint">长期待办，不随上方日期切换；改动会自动存档。</p>
 
-    <label>时间</label>
-    <div class="row">
-      <input type="time" id="sTime">
+    <div class="note-add">
+      <input type="text" id="noteText" placeholder="写一条待办…" maxlength="80" autocomplete="off" enterkeyhint="done">
+      <button class="btn" id="noteAdd" type="button">添加</button>
     </div>
 
-    <label>动作描述</label>
-    <textarea id="sAct" placeholder="例：打字 20 分钟后 / 向前递东西 / 拧毛巾 / 拿袋子时"></textarea>
-
-    <label>麻刺等级（1–9）</label>
-    <div class="grid9" id="sLv"></div>
-    <div class="scale"><span>1 几乎没有</span><span>5 明显</span><span>9 最严重</span></div>
-
-    <button class="btn" id="sAdd">记这一条</button>
-
-    <div class="log">
-      <h4>当天已记 <span id="sCount">0</span> 条</h4>
-      <div id="sList"><div class="empty">还没有记录</div></div>
+    <div class="log note-log">
+      <h4>待办列表 · 共 <span id="noteCount">0</span> 项 · 未完成 <span id="notePending">0</span> 项</h4>
+      <div id="noteList"><div class="empty">暂无待办</div></div>
     </div>
+
+    <button class="btn ghost note-clear" id="noteClearDone" type="button" style="display:none">清除已完成</button>
   </section>
 
   <!-- 表 2 饮食 -->
@@ -234,9 +236,9 @@ footer b{color:var(--ink2);}
 <script>
 (function(){
   var KEY='daily-log-v1';
-  var store={sym:[],diet:{},exer:{}};
+  var store={sym:[],diet:{},exer:{},notes:[]};
   try{var raw=localStorage.getItem(KEY); if(raw){var o=JSON.parse(raw);
-    store.sym=o.sym||[]; store.diet=o.diet||{}; store.exer=o.exer||{};}}catch(e){}
+    store.sym=o.sym||[]; store.diet=o.diet||{}; store.exer=o.exer||{}; store.notes=o.notes||[];}}catch(e){}
 
   function save(){try{localStorage.setItem(KEY,JSON.stringify(store));}catch(e){}}
   function $(id){return document.getElementById(id);}
@@ -261,31 +263,12 @@ footer b{color:var(--ink2);}
   }
   refreshDayTag();
 
-  // 时间自动带出，每 15 秒刷新（用户手动改过、或补记过去日期时停）
-  var autoTime=true;
+  // 时间每 15 秒刷新
   function tick(){
     var n=new Date();
     $('nowTxt').textContent=hstr(n);
-    if(autoTime && DAY===TODAY) $('sTime').value=hstr(n);
   }
   tick(); setInterval(tick,15000);
-  $('sTime').addEventListener('input',function(){autoTime=false;});
-
-  // 麻刺等级 1–9
-  var lvWrap=$('sLv'), lvSel=null;
-  for(var i=1;i<=9;i++){
-    (function(v){
-      var b=document.createElement('button');
-      b.textContent=v;
-      b.dataset.t = v<=3?1:(v<=6?2:3);
-      b.addEventListener('click',function(){
-        lvSel=v;
-        [].forEach.call(lvWrap.children,function(c){c.classList.remove('on');});
-        b.classList.add('on');
-      });
-      lvWrap.appendChild(b);
-    })(i);
-  }
 
   // 分段按钮
   function seg(id,cb){
@@ -319,46 +302,65 @@ footer b{color:var(--ink2);}
   }
   segPlan.set(defaultPlan());
 
-  // 渲染今日症状
-  function renderSym(){
-    var list=store.sym.filter(function(s){return s.date===DAY;}).sort(function(a,b){return a.time<b.time?-1:1;});
-    $('sCount').textContent=list.length;
-    var box=$('sList');
-    if(!list.length){box.innerHTML='<div class="empty">还没有记录</div>';return;}
-    box.innerHTML='';
-    list.forEach(function(s){
-      var d=document.createElement('div'); d.className='item';
-      var t=document.createElement('span'); t.className='t'; t.textContent=s.time;
-      var dd=document.createElement('span'); dd.className='d'; dd.textContent=s.act||'—';
-      var lv=document.createElement('span'); lv.className='lv'; lv.textContent='麻 '+s.level;
-      var x=document.createElement('button'); x.className='del'; x.textContent='×';
-      x.addEventListener('click',function(){
-        store.sym=store.sym.filter(function(o){return o.id!==s.id;});
-        addDel(s.id);
-        save(); renderSym(); toast('已删除');
-        push();
-      });
-      d.appendChild(t); d.appendChild(dd); d.appendChild(lv); d.appendChild(x);
-      box.appendChild(d);
-    });
+  // 记事本：待办列表
+  function noteId(){
+    return 'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   }
-  renderSym();
+  function renderNotes(){
+    var pending=[], done=[];
+    (store.notes||[]).forEach(function(item){ (item.done?done:pending).push(item); });
+    var list=pending.concat(done);
+    $('noteCount').textContent=list.length;
+    $('notePending').textContent=pending.length;
+    var box=$('noteList');
+    if(!list.length){
+      box.innerHTML='<div class="empty">暂无待办</div>';
+      $('noteClearDone').style.display='none';
+      return;
+    }
+    box.innerHTML='';
+    list.forEach(function(item){
+      var row=document.createElement('div'); row.className='item'+(item.done?' done':'');
+      var cb=document.createElement('input'); cb.type='checkbox'; cb.className='chk'; cb.checked=!!item.done;
+      cb.setAttribute('aria-label','已完成：'+item.text);
+      cb.addEventListener('change',function(){
+        item.done=cb.checked;
+        save(); renderNotes(); push();
+      });
+      var text=document.createElement('span'); text.className='d'; text.textContent=item.text;
+      var x=document.createElement('button'); x.className='del'; x.type='button'; x.textContent='×';
+      x.setAttribute('aria-label','删除');
+      x.addEventListener('click',function(){
+        store.notes=(store.notes||[]).filter(function(o){return o.id!==item.id;});
+        addDel(item.id);
+        save(); renderNotes(); push(); toast('已删除');
+      });
+      row.appendChild(cb); row.appendChild(text); row.appendChild(x);
+      box.appendChild(row);
+    });
+    $('noteClearDone').style.display=done.length?'block':'none';
+  }
 
-  // 记一条症状
-  $('sAdd').addEventListener('click',function(){
-    var act=$('sAct').value.trim();
-    if(!act){toast('先写一句动作描述');$('sAct').focus();return;}
-    if(!lvSel){toast('选一个麻刺等级 1–9');return;}
-    var t=$('sTime').value||hstr(new Date());
-    var sid='s'+Date.now();
-    store.sym.push({id:sid,date:DAY,time:t,act:act,level:lvSel});
-    save();
-    push();
-    $('sAct').value=''; lvSel=null;
-    [].forEach.call(lvWrap.children,function(c){c.classList.remove('on');});
-    autoTime=true; tick();
-    renderSym(); toast('已记一条');
+  function addNote(){
+    var inp=$('noteText'); var text=inp.value.trim();
+    if(!text){ toast('先写一条待办'); inp.focus(); return; }
+    store.notes=store.notes||[];
+    store.notes.push({id:noteId(),text:text,done:false});
+    inp.value='';
+    save(); renderNotes(); push(); toast('已添加');
+    inp.focus();
+  }
+  $('noteAdd').addEventListener('click',addNote);
+  $('noteText').addEventListener('keydown',function(e){ if(e.key==='Enter'){ addNote(); } });
+  $('noteClearDone').addEventListener('click',function(){
+    var done=(store.notes||[]).filter(function(x){return x.done;});
+    if(!done.length){ toast('没有已完成的待办'); return; }
+    if(!confirm('清除 '+done.length+' 条已完成待办？')) return;
+    done.forEach(function(x){ addDel(x.id); });
+    store.notes=(store.notes||[]).filter(function(x){return !x.done;});
+    save(); renderNotes(); push(); toast('已清除 '+done.length+' 条');
   });
+  renderNotes();
 
   // 载入今日饮食/运动
   function loadDay(){
@@ -455,7 +457,7 @@ footer b{color:var(--ink2);}
     clearTimeout(tmr); tmr=setTimeout(function(){t.classList.remove('show');},1600);
   }
   var dirty=false;
-  ['sAct','dB','dL','dD','dDr','eMin','eOther','eNote'].forEach(function(id){
+  ['dB','dL','dD','dDr','eMin','eOther','eNote'].forEach(function(id){
     var el=$(id); if(el) el.addEventListener('input',function(){ dirty=true; });
   });
 
@@ -464,9 +466,7 @@ footer b{color:var(--ink2);}
     if(!d) return;
     if(d>TODAY) d=TODAY;
     DAY=d; daySelEl.value=DAY; refreshDayTag();
-    autoTime=(DAY===TODAY);
-    if(autoTime){ tick(); } else { $('sTime').value='12:00'; }
-    renderSym(); loadDay();
+    loadDay();
   }
   function switchDay(d){
     if(d===DAY) return;
@@ -525,12 +525,17 @@ footer b{color:var(--ink2);}
   function addDel(id){ var a=readDel(); if(a.indexOf(id)<0){ a.push(id); } try{ localStorage.setItem(DEL,JSON.stringify(a)); }catch(e){} }
   function clearDel(){ try{ localStorage.removeItem(DEL); }catch(e){} }
 
-  // 服务端与本机合并：症状按 id 并集（本机优先），饮食/运动按天覆盖（本机优先），删除的 id 不回魂
+  // 服务端与本机合并：症状/记事按 id 并集（本机优先），饮食/运动按天覆盖（本机优先），删除的 id 不回魂
   function mergeInto(s){
     var dels=readDel(), byId={}, k;
     (s.sym||[]).forEach(function(x){ byId[x.id]=x; });
     store.sym.forEach(function(x){ byId[x.id]=x; });
     store.sym=Object.keys(byId).map(function(id){ return byId[id]; })
+      .filter(function(x){ return dels.indexOf(x.id)<0; });
+    var notes={};
+    (s.notes||[]).forEach(function(x){ notes[x.id]=x; });
+    (store.notes||[]).forEach(function(x){ notes[x.id]=x; });
+    store.notes=Object.keys(notes).map(function(id){ return notes[id]; })
       .filter(function(x){ return dels.indexOf(x.id)<0; });
     var diet={};
     for(k in (s.diet||{})) diet[k]=s.diet[k];
@@ -550,19 +555,19 @@ footer b{color:var(--ink2);}
     syncState('正在读取 Gitee…');
     giteeFetch(fileUrl()+'?ref='+GITEE.branch,{headers:giteeHdr(),cache:'no-store'}).then(function(r){
       if(r.status===401||r.status===403){ try{localStorage.removeItem(TOKEN_KEY);}catch(e){} sha=null; throw 'auth'; }
-      if(r.status===404){ sha=null; return {sym:[],diet:{},exer:{}}; }
+      if(r.status===404){ sha=null; return {sym:[],diet:{},exer:{},notes:[]}; }
       if(!r.ok) throw {http:r.status};
       return r.json().then(function(j){
-        if(Array.isArray(j) || !j.content){ sha=null; return {sym:[],diet:{},exer:{}}; }
+        if(Array.isArray(j) || !j.content){ sha=null; return {sym:[],diet:{},exer:{},notes:[]}; }
         sha=j.sha;
         var t=b64d(j.content||'');
-        return t?JSON.parse(t):{sym:[],diet:{},exer:{}};
+        return t?JSON.parse(t):{sym:[],diet:{},exer:{},notes:[]};
       });
     }).then(function(s){
       pulling=false;
       mergeInto(s);
-      renderSym(); if(!dirty) loadDay();
-      syncState('Gitee 已连接 · 症状 '+(store.sym.length)+' 条','ok');
+      renderNotes(); if(!dirty) loadDay();
+      syncState('Gitee 已连接 · 待办 '+((store.notes||[]).length)+' 项','ok');
       push();
     }).catch(function(e){
       pulling=false;
@@ -718,7 +723,7 @@ footer b{color:var(--ink2);}
     $('impGo').onclick=function(){
       var n=importText($('impTxt').value);
       if(!n){ $('impMsg').textContent='没解析到记录，检查一下文本格式'; return; }
-      save(); renderSym(); loadDay(); push();
+      save(); renderNotes(); loadDay(); push();
       $('impMsg').textContent='已导入 '+n+' 天的记录';
     };
   }
